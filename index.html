@@ -405,7 +405,7 @@ $('send').onclick=async()=>{
   if(!text){msg.textContent='기억을 한 줄이라도 적어 주세요.';return}
   if(BAD.test(text)){msg.textContent='링크, 연락처 같은 개인정보는 남길 수 없어요.';return}
   if(Date.now()-lastWrite<15000){msg.textContent='포자가 아직 날아가는 중이에요. 잠시 뒤에 다시 남겨 주세요.';return}
-  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),data={text:text.slice(0,200),emotion:emo,createdAt:Date.now(),slot:mems.reduce((a,m,i)=>Math.max(a,(Number.isFinite(m.slot)?m.slot:i)+1),0)};
+  const id=crypto.randomUUID(),data={text:text.slice(0,200),emotion:emo,createdAt:Date.now(),slot:mems.reduce((a,m,i)=>Math.max(a,(Number.isFinite(m.slot)?m.slot:i)+1),0)};
   $('send').disabled=true;msg.textContent='';
   try{
     pendingId=id;
