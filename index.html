@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>기억의 숲</title>
+<link href="https://fonts.googleapis.com/css2?family=Gowun+Batang:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#120820;--ink:#f3e8ff;--mut:#b9a3da;--pink:#ff7fcf;--vio:#9b6bff;--glass:rgba(34,16,60,.72);--line:rgba(255,160,230,.28);
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);font-family:'Gowun Batang',Georgia,'Noto Serif KR',serif;overflow:hidden}
+canvas{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+.top{position:fixed;left:0;right:0;top:env(safe-area-inset-top,0px);padding:18px 20px;pointer-events:none}
+.top h1{margin:0;font-size:22px;letter-spacing:.08em;text-shadow:0 0 18px var(--pink)}
+.top p{margin:4px 0 0;font-size:13px;color:var(--mut)}
+.bar{position:fixed;left:0;right:0;bottom:0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;justify-content:center;pointer-events:none}
+button{font:inherit;cursor:pointer}
+.main{pointer-events:auto;padding:13px 26px;border-radius:999px;border:1px solid var(--line);color:#fff;font-size:16px;background:linear-gradient(135deg,#8a4dff,#ff62c0);box-shadow:0 0 28px rgba(255,98,192,.5)}
+.sheet{position:fixed;left:50%;bottom:0;transform:translate(-50%,110%);width:min(480px,100%);box-sizing:border-box;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:22px 22px 0 0;transition:transform .35s ease}
+.sheet.open{transform:translate(-50%,0)}
+.sheet label{display:block;font-size:16px;margin-bottom:10px;color:var(--ink)}
+textarea{width:100%;box-sizing:border-box;height:110px;resize:none;border-radius:12px;border:1px solid var(--line);background:rgba(10,4,24,.6);color:var(--ink);font:inherit;font-size:16px;padding:12px;outline:none}
+textarea:focus{border-color:var(--pink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.chip{padding:6px 14px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--ink);font-size:14px}
+.chip.on{background:var(--c);color:#1a0b2e;border-color:transparent;box-shadow:0 0 14px var(--c)}
+.row{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.cnt{font-size:12px;color:var(--mut)}
+.go{padding:11px 22px;border-radius:999px;border:0;color:#fff;background:linear-gradient(135deg,#8a4dff,#ff62c0)}
+.go:disabled{opacity:.5}
+.msg{min-height:18px;margin-top:8px;font-size:13px;color:var(--pink)}
+.card{position:fixed;left:50%;bottom:calc(92px + env(safe-area-inset-bottom,0px));transform:translateX(-50%) scale(.92);opacity:0;pointer-events:none;width:min(360px,86vw);box-sizing:border-box;padding:22px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid var(--line);border-radius:18px;box-shadow:0 0 40px rgba(155,107,255,.45);transition:.25s}
+.card.open{opacity:1;pointer-events:auto;transform:translateX(-50%) scale(1)}
+.card .tag{display:inline-block;padding:3px 12px;border-radius:999px;font-size:13px;color:#1a0b2e;background:var(--c)}
+.card p{margin:14px 0;line-height:1.75;font-size:17px;white-space:pre-wrap;word-break:break-word}
+.card small{color:var(--mut)}
+.card .del{display:none;margin-top:14px;padding:7px 16px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--mut);font-size:13px}
+.card .del[data-ask='1']{color:#fff;border-color:var(--pink);background:rgba(255,98,192,.25)}
+.card .x{position:absolute;right:10px;top:6px;background:none;border:0;color:var(--mut);font-size:22px}
+.empty{position:fixed;left:0;right:0;top:42%;text-align:center;color:var(--mut);font-size:15px;pointer-events:none;transition:opacity .6s}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="top"><h1>기억의 숲</h1><p id="count">포자를 기다리는 중…</p></div>
+<div class="empty" id="empty">아직 아무도 포자를 남기지 않았어요.<br>첫 번째 기억이 되어 주세요.</div>
+<div class="bar"><button class="main" id="open">기억 남기기</button></div>
+
+<div class="sheet" id="sheet">
+  <label for="t">세상에 남기고 싶은 기억을 적어주세요</label>
+  <textarea id="t" maxlength="200" placeholder="오래도록 기억하고 싶은 순간…"></textarea>
+  <div class="chips" id="chips"></div>
+  <div class="row"><span class="cnt" id="cnt">0 / 200</span><span><button class="chip" id="cancel">닫기</button> <button class="go" id="send">포자 날리기</button></span></div>
+  <div class="msg" id="msg"></div>
+</div>
+<div class="card" id="card"><button class="x" id="cx" aria-label="닫기">×</button><span class="tag" id="ctag"></span><p id="ctext"></p><small id="cdate"></small><div><button class="del" id="del">삭제</button></div></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+const EM=[{k:'longing',n:'그리움',c:'#c78bff'},{k:'joy',n:'기쁨',c:'#ffa6dc'},{k:'sad',n:'슬픔',c:'#7f86ff'},{k:'calm',n:'평온',c:'#b7a4ff'},{k:'thrill',n:'설렘',c:'#ff5fbf'}];
+const EMAP=Object.fromEntries(EM.map(e=>[e.k,e]));
+// ▼ Supabase 프로젝트 설정에서 복사해 붙여넣으세요 (README 참고)
+const SUPABASE_URL='https://qwrsftamlvcwzcmtsfdc.supabase.co',SUPABASE_ANON_KEY='sb_publishable_qS0H40Q2p20zGO56iekChA_FiOLhyvW';
+const MAX=500, $=id=>document.getElementById(id);
+const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0};
+const rng=a=>()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
+const now=()=>performance.now()/1000;
+
+/* ---------- three.js ---------- */
+const canvas=$('c');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:devicePixelRatio<2,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+const scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(0x2a1040,0.012);
+const camera=new THREE.PerspectiveCamera(55,1,.1,320);
+scene.add(new THREE.HemisphereLight(0xc08cff,0x2b0a45,1.05));
+const dl=new THREE.DirectionalLight(0xff9be0,.6);dl.position.set(-30,45,-40);scene.add(dl);
+const V3=THREE.Vector3,DS=THREE.DoubleSide;
+const rotQ=(g,q)=>g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(q));
+
+function glowTex(inner){const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');
+  const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,inner);r.addColorStop(.35,'rgba(255,140,220,.35)');r.addColorStop(1,'rgba(255,140,220,0)');
+  g.fillStyle=r;g.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)}
+const gTex=glowTex('rgba(255,255,255,1)');
+
+// sky dome: dusk gradient with an eclipsed moon
+{const c=document.createElement('canvas');c.width=512;c.height=256;const g=c.getContext('2d'),gr=g.createLinearGradient(0,0,0,256);
+ gr.addColorStop(0,'#05020c');gr.addColorStop(.3,'#14072a');gr.addColorStop(.47,'#4d1a58');gr.addColorStop(.5,'#7a2a68');gr.addColorStop(.52,'#2a0f3c');gr.addColorStop(1,'#1a0830');
+ g.fillStyle=gr;g.fillRect(0,0,512,256);
+ const mg=g.createRadialGradient(150,66,10,150,66,95);mg.addColorStop(0,'rgba(255,150,225,.55)');mg.addColorStop(1,'rgba(255,150,225,0)');g.fillStyle=mg;g.fillRect(40,0,220,170);
+ g.fillStyle='#0a0412';g.beginPath();g.arc(150,66,24,0,6.283);g.fill();g.strokeStyle='#ff9be0';g.lineWidth=2;g.stroke();
+ scene.add(new THREE.Mesh(new THREE.SphereGeometry(280,32,16),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),side:THREE.BackSide,fog:false,depthWrite:false})))}
+
+// ground
+{const c=document.createElement('canvas');c.width=c.height=512;const g=c.getContext('2d'),r0=rng(3);
+ const rg=g.createRadialGradient(256,256,0,256,256,256);rg.addColorStop(0,'rgba(96,40,140,1)');rg.addColorStop(.7,'rgba(48,18,84,.9)');rg.addColorStop(1,'rgba(20,8,40,0)');g.fillStyle=rg;g.fillRect(0,0,512,512);
+ for(let i=0;i<260;i++){const x=r0()*512,y=r0()*512,rad=6+r0()*26,gg=g.createRadialGradient(x,y,0,x,y,rad);
+  gg.addColorStop(0,r0()<.4?'rgba(255,120,200,.16)':'rgba(10,2,25,.35)');gg.addColorStop(1,'rgba(0,0,0,0)');g.fillStyle=gg;g.fillRect(x-rad,y-rad,rad*2,rad*2)}
+ const m=new THREE.Mesh(new THREE.CircleGeometry(120,64),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false}));
+ m.rotation.x=-Math.PI/2;scene.add(m)}
+
+/* ---- geometry helpers ---- */
+const lathe=(p,s)=>new THREE.LatheGeometry(p.map(a=>new THREE.Vector2(Math.max(a[0],.001),a[1])),s||20);
+const dome=(R,H,y0,n,ur)=>{const p=[];for(let i=0;i<=n;i++){const a=i/n*1.5708;p.push([R*Math.sin(a),y0+H*Math.cos(a)])}p.push([R*.9,y0-H*.1],[ur,y0-H*.14]);return p};
+function merge(parts){const P=[],N=[],C=[];
+  parts.forEach(([g,c])=>{if(g.index)g=g.toNonIndexed();const p=g.attributes.position,n=g.attributes.normal,f=typeof c==='function';
+    for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=f?c(x,y,z):c;P.push(x,y,z);N.push(n.getX(i),n.getY(i),n.getZ(i));C.push(k[0],k[1],k[2])}});
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));return g}
+function jig(g,f){const p=g.attributes.position;for(let i=0;i<p.count;i++){const x=p.getX(i),y=p.getY(i),z=p.getZ(i),k=f(Math.atan2(z,x),y,Math.hypot(x,z));p.setXYZ(i,x*k,y,z*k)}return g}
+function br(parts,p,d,len,rad,dep,rr,col,sp,up,sh){
+  const g=new THREE.CylinderGeometry(rad*.65,rad,len,6).translate(0,len/2,0);
+  rotQ(g,new THREE.Quaternion().setFromUnitVectors(new V3(0,1,0),d));g.translate(p.x,p.y,p.z);parts.push([g,col]);
+  if(dep>0){const e=p.clone().addScaledVector(d,len),n=2+(rr()<.3?1:0);
+    for(let i=0;i<n;i++)br(parts,e,d.clone().add(new V3((rr()-.5)*sp,up,(rr()-.5)*sp)).normalize(),len*sh,rad*.68,dep-1,rr,col,sp,up,sh)}}
+const capC=(y0,H)=>(x,y)=>{const s=y<y0-.02?.5:.72+.28*Math.min(1,(y-y0)/H);return[s,s,s]};
+const stemC=(x,y)=>{const s=.7+.3*Math.min(1,y*2);return[.95*s,.88*s,.98*s]};
+const WHT=[1,.98,.95],UP=new V3(0,1,0);
+
+/* ---- 10 mushroom species: tint = emotion-colored part, f = fixed-color part ---- */
+const MT=[
+ // 0 plain cap mushroom
+ ()=>({t:merge([[lathe(dome(.5,.36,.5,12,.1),28),capC(.5,.36)]]),f:merge([[lathe([[.11,0],[.16,.03],[.12,.12],[.1,.3],[.1,.52]],14),stemC]]),top:.75}),
+ // 1 fly agaric (spotted, with skirt)
+ ()=>{const rr=rng(7),R=.62,H=.42,y0=.5,sp=[];
+  for(let i=0;i<14;i++){const a=.2+rr()*1.05,th=rr()*6.283,x=R*Math.sin(a)*Math.cos(th),y=y0+H*Math.cos(a),z=R*Math.sin(a)*Math.sin(th);
+    const g=new THREE.SphereGeometry(.055+rr()*.04,6,4);g.scale(1,.5,1);
+    rotQ(g,new THREE.Quaternion().setFromUnitVectors(UP,new V3(x/(R*R),(y-y0)/(H*H),z/(R*R)).normalize()));g.translate(x,y,z);sp.push([g,WHT])}
+  return {t:merge([[lathe(dome(R,H,y0,14,.11),30),capC(y0,H)]]),
+   f:merge([[lathe([[.13,0],[.22,.04],[.17,.14],[.12,.3],[.1,.52]],16),stemC],[lathe([[.1,.34],[.27,.22],[.25,.19],[.1,.28]],20),[1,.96,.98]],...sp]),top:.82}},
+ // 2 slender bell cluster
+ ()=>{const cp=[],st=[];
+  [[.7,.16,0],[.95,-.1,.14],[.55,-.12,-.16]].forEach(([Hs,x,z])=>{
+   const b=lathe([[.001,.42],[.07,.41],[.15,.36],[.2,.28],[.23,.2],[.2,.16],[.12,.18],[.04,.2]],18);b.translate(x,Hs-.2,z);cp.push([b,capC(Hs-.03,.25)]);
+   const s=lathe([[.03,0],[.022,Hs*.5],[.018,Hs-.18]],8);s.translate(x,0,z);st.push([s,[.7,.8,1]])});
+  return {t:merge(cp),f:merge(st),top:.8}},
+ // 3 enoki-like thin cluster
+ ()=>{const rr=rng(13),cp=[],st=[];
+  for(let i=0;i<9;i++){const a=rr()*6.283,d=rr()*.13,x=Math.cos(a)*d,z=Math.sin(a)*d,Hs=.7+rr()*.35;
+   st.push([new THREE.CylinderGeometry(.016,.026,Hs,6).translate(x,Hs/2,z),stemC]);
+   const c=lathe(dome(.075,.055,Hs,5,.02),10);c.translate(x,0,z);cp.push([c,capC(Hs,.055)])}
+  st.push([lathe([[.18,0],[.12,.06],[.03,.09]],12),[.8,.7,.85]]);
+  return {t:merge(cp),f:merge(st),top:.95}},
+ // 4 wavy funnel (trumpet)
+ ()=>{const g=jig(lathe([[.07,0],[.1,.15],[.12,.3],[.2,.42],[.34,.55],[.43,.67],[.42,.7],[.3,.63],[.16,.52],[.06,.45]],32),(t,y)=>1+(y>.5?.1*Math.sin(t*6)*(y-.5)*3:0));
+  return {t:merge([[g,(x,y)=>{const s=.6+.4*Math.min(1,y*1.2);return[s,s,s]}]]),f:null,top:.62}},
+ // 5 honeycomb cone (morel)
+ ()=>{const p=[],n=26;for(let i=0;i<=n;i++){const t=i/n;p.push([.27*Math.pow(Math.sin(Math.min(1,t*1.18)*1.5708),.8),.98-.62*t])}p.push([.2,.35],[.1,.34]);
+  const pit=(t,y)=>Math.max(0,Math.sin(t*8)*Math.sin(y*34)),g=jig(lathe(p,40),(t,y)=>1-.1*pit(t,y));
+  return {t:merge([[g,(x,y,z)=>{const s=.95-.5*pit(Math.atan2(z,x),y);return[s,s,s]}]]),f:merge([[lathe([[.12,0],[.14,.12],[.1,.3],[.1,.38]],14),stemC]]),top:.8}},
+ // 6 coral branches
+ ()=>{const parts=[],rr=rng(5),col=(x,y)=>{const s=.55+.45*Math.min(1,y);return[s,s,s]};
+  for(let i=0;i<3;i++){const a=i*2.09;br(parts,new V3(0,0,0),new V3(Math.sin(a)*.25,1,Math.cos(a)*.25).normalize(),.3,.07,3,rr,col,1.1,.35,.72)}
+  return {t:merge(parts),f:null,top:.7}},
+ // 7 stacked bracket (shelf) fungus
+ ()=>{const parts=[];[[.12,.6,0],[.3,.5,1.3],[.47,.42,2.6],[.62,.32,3.9]].forEach(([y,R,ry])=>{
+   const g=new THREE.CylinderGeometry(R,R*1.06,.07,22,1,false,0,Math.PI);g.rotateX(.12);g.rotateY(ry);g.translate(0,y,0);
+   parts.push([g,(x,yy,z)=>{const b=Math.sin(Math.hypot(x,z)*42)>0?1:.7;return[b,b*.95,b]}])});
+  return {t:merge(parts),f:merge([[new THREE.CylinderGeometry(.09,.13,.85,8).translate(0,.42,0),[.6,.45,.62]]]),top:.55}},
+ // 8 lattice cage
+ ()=>{const parts=[],R=.36,cy=.55;
+  for(let i=0;i<3;i++){const g=new THREE.TorusGeometry(R,.03,6,26);g.rotateY(i*1.0472);g.translate(0,cy,0);parts.push([g,[1,1,1]])}
+  [-.6,0,.6].forEach(l=>{const g=new THREE.TorusGeometry(R*Math.cos(l),.028,6,28);g.rotateX(1.5708);g.translate(0,cy+R*Math.sin(l),0);parts.push([g,[1,1,1]])});
+  return {t:merge(parts),f:merge([[lathe([[.001,0],[.22,.02],[.29,.12],[.22,.24],[.12,.22]],18),[.95,.9,.95]],[new THREE.SphereGeometry(.2,12,8).translate(0,cy,0),[.25,.1,.3]]]),top:.6}},
+ // 9 earthstar (star-rayed puffball)
+ ()=>{const rays=[],rr=rng(17);
+  for(let i=0;i<8;i++){const g=new THREE.ConeGeometry(.12,.62,6);g.translate(0,.31,0);g.rotateZ(-1.2);g.rotateY(i*.7854+rr()*.2);g.translate(0,.1,0);rays.push([g,[.8,.7,.8]])}
+  return {t:merge([[lathe(dome(.27,.26,.28,12,.06),22),capC(.28,.26)]]),
+   f:merge([...rays,[new THREE.CylinderGeometry(.1,.16,.22,8).translate(0,.11,0),[.7,.6,.72]],[new THREE.ConeGeometry(.05,.07,6).translate(0,.57,0),[.15,.05,.2]]]),top:.5}}
+];
+const MATm=new THREE.MeshLambertMaterial({vertexColors:true,side:DS,emissive:0x2a0a40}),MATf=MATm.clone();
+const T=MT.map(b=>{const d=b(),t=new THREE.InstancedMesh(d.t,MATm,MAX);t.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(MAX*3),3);
+  const f=d.f?new THREE.InstancedMesh(d.f,MATf,MAX):null;[t,f].forEach(m=>{if(m){m.count=0;m.frustumCulled=false;scene.add(m)}});return {t,f,top:d.top,dirty:false}});
+
+// glow per mushroom
+const glowPos=new Float32Array(MAX*3),glowCol=new Float32Array(MAX*3);
+const glowGeo=new THREE.BufferGeometry();
+glowGeo.setAttribute('position',new THREE.BufferAttribute(glowPos,3));glowGeo.setAttribute('color',new THREE.BufferAttribute(glowCol,3));glowGeo.setDrawRange(0,0);
+const glow=new THREE.Points(glowGeo,new THREE.PointsMaterial({size:4,map:gTex,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,vertexColors:true}));
+glow.frustumCulled=false;scene.add(glow);
+
+// hyphae: neuron-like strands with light packets flowing along them
+const hyMat=new THREE.ShaderMaterial({transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,uniforms:{uT:{value:0}},
+ vertexShader:'attribute vec3 color;attribute vec2 aS;varying vec3 vC;varying vec2 vS;varying float vF;void main(){vC=color;vS=aS;vec4 mv=modelViewMatrix*vec4(position,1.);vF=exp(-pow(-mv.z*.015,2.));gl_Position=projectionMatrix*mv;}',
+ fragmentShader:'uniform float uT;varying vec3 vC;varying vec2 vS;varying float vF;void main(){float f=fract(vS.y-vS.x*.16+uT*.4);float p=smoothstep(0.,.04,f)*(1.-smoothstep(.04,.3,f));vec3 c=vC*.75+vec3(1.,.8,.97)*p*1.5*max(vC.r,.35);gl_FragColor=vec4(c*vF,1.);}'});
+const hyphae=new THREE.LineSegments(new THREE.BufferGeometry(),hyMat);hyphae.frustumCulled=false;scene.add(hyphae);
+
+// drifting spores (rising) and ash (falling)
+function mkFloat(n,size,color,op,vy){const pos=new Float32Array(n*3),sd=[];
+  for(let i=0;i<n;i++){const a=Math.random()*6.283,r=Math.random()*70;pos.set([Math.cos(a)*r,Math.random()*16,Math.sin(a)*r],i*3);sd.push(Math.random()*6.28)}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(pos,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({size,map:gTex,color,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:op})));
+  return (t,dt)=>{for(let i=0;i<n;i++){const k=i*3;pos[k+1]+=dt*vy;pos[k]+=Math.sin(t*.4+sd[i])*dt*.3;if(pos[k+1]>16)pos[k+1]=0;if(pos[k+1]<0)pos[k+1]=16}g.attributes.position.needsUpdate=true}}
+const floats=[mkFloat(260,.6,0xffb8ec,.85,.35),mkFloat(240,.4,0xa58bd0,.55,-.22)];
+
+/* ---- forest scenery: conifers, dead trees, logs, stumps, ruins, grass ---- */
+(function(){
+  const r=rng(12345),rr=rng(99),D=new THREE.Object3D(),c=new THREE.Color();
+  const LM=new THREE.MeshLambertMaterial({vertexColors:true,side:DS,emissive:0x140522});
+  const inst=(g,n,m)=>{const x=new THREE.InstancedMesh(g,m,n);x.frustumCulled=false;scene.add(x);return x};
+  const ann=(a,b)=>{const t=r()*6.283,d=Math.sqrt(a*a+(b*b-a*a)*r());return[Math.cos(t)*d,Math.sin(t)*d]};
+  const put=(m,i,x,y,z,rx,ry,rz,sx,sy,sz)=>{D.position.set(x,y,z);D.rotation.set(rx,ry,rz);D.scale.set(sx,sy,sz);D.updateMatrix();m.setMatrixAt(i,D.matrix)};
+  // conifers (scattered everywhere, no empty ring)
+  const ccol=(x,y)=>{const s=.4+.5*Math.min(1,Math.max(0,(y-4)/12));return[s,s*.9,s]};
+  const pine=[[lathe([[1.1,0],[.8,1.2],[.55,4],[.4,15]],10),[.25,.15,.28]]];
+  [[5,4.4,7],[9.2,3.4,6],[13,2.3,5]].forEach(([y,R,H])=>{const g=jig(new THREE.ConeGeometry(R,H,16,3),(t,yy)=>1+.14*Math.sin(t*5+yy)+.08*Math.sin(t*11));g.translate(0,y+H/2,0);pine.push([g,ccol])});
+  const PN=190,P=inst(merge(pine),PN,LM);
+  for(let i=0;i<PN;i++){const [x,z]=ann(13,110),s=.5+r()*.6;put(P,i,x,0,z,(r()-.5)*.06,r()*6.28,(r()-.5)*.06,s,s*(.85+r()*.4),s);P.setColorAt(i,c.setHSL(.72+r()*.16,.5,.5))}
+  // dead, twisted trees
+  const dp=[];br(dp,new V3(0,0,0),new V3(0,1,0),5,.55,4,rr,[.34,.24,.38],.9,.25,.74);
+  const DN=70,DT=inst(merge(dp),DN,LM);
+  for(let i=0;i<DN;i++){const [x,z]=ann(11,105),s=.45+r()*.5;put(DT,i,x,0,z,(r()-.5)*.1,r()*6.28,(r()-.5)*.1,s,s,s);DT.setColorAt(i,c.setHSL(.75+r()*.15,.35,.55))}
+  // fallen logs
+  const LN=70,LG=inst(merge([[new THREE.CylinderGeometry(.55,.65,5,12,4).rotateZ(1.5708),(x)=>Math.abs(x)>2.45?[.9,.65,.85]:[.32,.2,.36]]]),LN,LM);
+  for(let i=0;i<LN;i++){const [x,z]=ann(4,105),s=.6+r()*.9;put(LG,i,x,.25*s,z,0,r()*6.28,(r()-.5)*.15,s*(.6+r()),s,s);LG.setColorAt(i,c.setHSL(.78,.3,.45+r()*.2))}
+  // stumps with roots
+  const sp=[[jig(lathe([[.95,0],[.72,.5],[.6,1.3],[.64,1.6],[.5,1.45],[.15,1.55]],14),(t)=>1+.12*Math.sin(t*4)),(x,y)=>y>1.4?[.85,.6,.8]:[.3,.2,.34]]];
+  for(let i=0;i<5;i++){const g=new THREE.ConeGeometry(.3,2,5).translate(0,1,0);g.rotateZ(-1.35);g.rotateY(i*1.2566);g.translate(0,.12,0);sp.push([g,[.28,.18,.32]])}
+  const SN=55,ST=inst(merge(sp),SN,LM);
+  for(let i=0;i<SN;i++){const [x,z]=ann(4,105),s=.7+r()*.9;put(ST,i,x,0,z,0,r()*6.28,0,s,s*(.7+r()*.6),s);ST.setColorAt(i,c.setHSL(.78,.3,.5+r()*.2))}
+  // ruined stone pillars and slabs
+  const pg=jig(new THREE.CylinderGeometry(.9,1.15,6,7,4).translate(0,3,0),(t,y)=>1+.1*Math.sin(t*3+y)),pp=pg.attributes.position;
+  for(let i=0;i<pp.count;i++)if(pp.getY(i)>4.5)pp.setY(i,pp.getY(i)-(Math.sin(pp.getX(i)*3+pp.getZ(i)*5)+1)*.7);
+  const RN=26,RU=inst(merge([[pg,(x,y)=>{const s=.45+.1*Math.sin(y*5);return[s*.9,s*.85,s]}],[new THREE.BoxGeometry(4,.5,2.6).translate(0,.25,0),[.4,.37,.46]]]),RN,LM);
+  for(let i=0;i<RN;i++){const [x,z]=ann(16,100),s=.8+r()*.8;put(RU,i,x,0,z,(r()-.5)*.35,r()*6.28,(r()-.5)*.35,s,s*(.5+r()*.7),s);RU.setColorAt(i,c.setHSL(.75+r()*.1,.2,.55))}
+  // grass blades (3 per tuft)
+  const gb=new THREE.ConeGeometry(.06,1,4,4).translate(0,.5,0),gp=gb.attributes.position,gc=new Float32Array(gp.count*3);
+  for(let i=0;i<gp.count;i++){const y=gp.getY(i);gp.setX(i,gp.getX(i)+y*y*.25);const k=.3+.7*y;gc.set([k,k,k],i*3)}
+  gb.setAttribute('color',new THREE.BufferAttribute(gc,3));
+  const GN=3600,GR=inst(gb,GN,new THREE.MeshBasicMaterial({vertexColors:true,side:DS}));
+  for(let t=0;t<GN/3;t++){const [x,z]=ann(1.5,85);for(let b=0;b<3;b++){const i=t*3+b,h=.35+r()*.8;
+    put(GR,i,x+(r()-.5)*.5,0,z+(r()-.5)*.5,(r()-.5)*.5,r()*6.28,(r()-.5)*.5,1,h,1);GR.setColorAt(i,c.setHSL(.7+r()*.2,.65,.5+r()*.2))}}
+  // glowing ground flora
+  const BN=320,bp=new Float32Array(BN*3),bc=new Float32Array(BN*3);
+  for(let i=0;i<BN;i++){const [x,z]=ann(2,80);bp.set([x,.15+r()*.5,z],i*3);c.setHSL(.75+r()*.18,.9,.65);bc.set([c.r,c.g,c.b],i*3)}
+  const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(bp,3));bg.setAttribute('color',new THREE.BufferAttribute(bc,3));
+  scene.add(new THREE.Points(bg,new THREE.PointsMaterial({size:1.1,map:gTex,vertexColors:true,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false})));
+})();
+
+/* ---------- state ---------- */
+let mems=[];            // sorted memory list
+const mush=new Map(), links=[], flights=[], byType=MT.map(()=>[]);
+let initial=true, pendingId=null, dirtyAll=true, relink=true, lastLink=0;
+const D=new THREE.Object3D(), tc=new THREE.Color();
+const TYPES={longing:[2,3],joy:[0,1],sad:[4,5],calm:[6,7],thrill:[8,9]};
+
+function setMemories(list){
+  list=list.filter(m=>m&&typeof m.text==='string'&&EMAP[m.emotion]&&Number.isFinite(m.createdAt))
+    .sort((a,b)=>a.createdAt-b.createdAt||(a.id<b.id?-1:1)).slice(0,MAX);
+  mems=list;
+  const t=now(),cnt=MT.map(()=>0);byType.forEach(a=>a.length=0);
+  list.forEach((m,i)=>{
+    const r=rng(hash(m.id)),q=Number.isFinite(m.slot)?m.slot:i;
+    let u=mush.get(m.id);
+    if(!u){
+      const mine=m.id===pendingId;
+      u={birth:mine?t+1.5:initial?t+Math.min(i*.03,1.8):t,g:0,done:0};
+      mush.set(m.id,u);
+      if(mine){pendingId=null;const spr=makeSpr();flights.push({t0:t,m:u,spr});follow={u,spr};followEnd=t+8}
+    }
+    // spores land anywhere inside an expanding area, so the forest spreads unevenly
+    const R=Math.min(105,18+5.5*Math.sqrt(q+1)),rad=R*Math.sqrt(.08+.92*r()),ang=r()*6.283,ty=TYPES[m.emotion][r()<.5?0:1];
+    Object.assign(u,{x:Math.cos(ang)*rad,z:Math.sin(ang)*rad,s:1.5+r()*1.2,hf:.8+r()*.5,tilt:(r()-.5)*.3,rot:r()*6.283,
+      col:new THREE.Color(EMAP[m.emotion].c).offsetHSL((r()-.5)*.05,0,(r()-.5)*.1),type:ty,ti:cnt[ty]++,i});
+    byType[ty][u.ti]=m;
+  });
+  for(const id of [...mush.keys()]) if(!list.find(m=>m.id===id)) mush.delete(id);
+  initial=false;
+  links.length=0;
+  list.forEach((m,i)=>{
+    if(!i)return;const a=mush.get(m.id),r=rng(hash(m.id)+7);
+    const c=[];for(let j=0;j<i;j++){const b=mush.get(list[j].id);let d=Math.hypot(a.x-b.x,a.z-b.z);if(list[j].emotion===m.emotion)d*=.7;c.push([d,j])}
+    c.sort((p,q)=>p[0]-q[0]);const n=1+(r()<.6)+(r()<.3);
+    for(let k=0;k<Math.min(n,c.length);k++)links.push([i,c[k][1]]);
+  });
+  T.forEach((x,k)=>{x.t.count=cnt[k];if(x.f)x.f.count=cnt[k]});
+  glowGeo.setDrawRange(0,list.length);
+  list.forEach(m=>{const u=mush.get(m.id);tc.copy(u.col);T[u.type].t.setColorAt(u.ti,tc);glowCol.set([u.col.r*.9,u.col.g*.8,u.col.b*.95],u.i*3)});
+  T.forEach(x=>x.t.instanceColor.needsUpdate=true);glowGeo.attributes.color.needsUpdate=true;
+  dirtyAll=true;relink=true;
+  $('count').textContent=list.length?`${list.length}개의 기억이 자라고 있어요`:'포자를 기다리는 중…';
+  $('empty').style.opacity=list.length?0:1;
+  if(!userZoom)cam.rt=Math.min(110,30+Math.sqrt(list.length)*6);
+}
+function makeSpr(){const s=new THREE.Sprite(new THREE.SpriteMaterial({map:gTex,color:0xffc2f0,blending:THREE.AdditiveBlending,depthWrite:false,transparent:true}));
+  s.scale.set(2.2,2.2,1);scene.add(s);return s}
+
+function updateMushrooms(t){
+  const all=dirtyAll;dirtyAll=false;let gd=false;
+  mush.forEach(u=>{
+    const g=Math.min(Math.max((t-u.birth)/7,0),1),e=g*g*(3-2*g);
+    if(e!==u.g||all){
+      u.g=e;gd=true;
+      const k=e+Math.sin(e*3.14)*.1*(e<1),sc=u.s*k,hy=sc*u.hf*(.65+.35*e),x=T[u.type];
+      D.position.set(u.x,0,u.z);D.rotation.set(u.tilt*e,u.rot,0);D.scale.set(sc,hy,sc);D.updateMatrix();
+      x.t.setMatrixAt(u.ti,D.matrix);if(x.f)x.f.setMatrixAt(u.ti,D.matrix);x.dirty=true;
+      glowPos.set([u.x,x.top*hy,u.z],u.i*3);
+      if(e>=1&&!u.done){u.done=1;relink=true}
+    }
+  });
+  if(gd){glowGeo.attributes.position.needsUpdate=true;T.forEach(x=>{if(x.dirty){x.dirty=false;x.t.instanceMatrix.needsUpdate=true;if(x.f)x.f.instanceMatrix.needsUpdate=true}})}
+  if(relink&&t-lastLink>.5){relink=false;lastLink=t;buildLinks()}
+}
+
+// neuron-like hyphae: wandering main strands with recursive side branches that fade toward the tips
+let HS=[];
+function sg(P,C,x1,y1,z1,x2,y2,z2,c,k1,k2,s1,s2,sd){P.push(x1,y1,z1,x2,y2,z2);C.push(c.r*k1,c.g*k1,c.b*k1,c.r*k2,c.g*k2,c.b*k2);HS.push(s1,sd,s2,sd)}
+function twig(P,C,r,x,z,a,len,dep,col,k,s0){const sd=r();
+  const n=Math.max(2,Math.round(len/.55)),st=len/n;let px=x,pz=z,py=.06;
+  for(let s=1;s<=n;s++){a+=(r()-.5)*.7;const nx=px+Math.cos(a)*st,nz=pz+Math.sin(a)*st,ny=Math.max(.04,py+(r()-.45)*.12),k2=k*(1-s/n*.8);
+    sg(P,C,px,py,pz,nx,ny,nz,col,k*(1-(s-1)/n*.8),k2,s0+(s-1)*st,s0+s*st,sd);
+    if(dep>0&&r()<.35)twig(P,C,r,nx,nz,a+(r()<.5?1:-1)*(.6+r()*.7),len*(.3+r()*.25),dep-1,col,k2*.9,s0+s*st);
+    px=nx;pz=nz;py=ny}
+}
+function buildLinks(){
+  const P=[],C=[],cc=new THREE.Color();HS=[];
+  mems.forEach(m=>{const u=mush.get(m.id);if(!u.done)return;const r=rng(hash(m.id)+3),n=3+(r()*3|0);
+    for(let k=0;k<n;k++)twig(P,C,r,u.x,u.z,r()*6.283,2+r()*2.2,2,u.col,1,0)});
+  links.forEach(([i,j])=>{
+    const a=mush.get(mems[i].id),b=mush.get(mems[j].id);if(!a.done||!b.done)return;
+    const r=rng(hash(mems[i].id+mems[j].id)),d=Math.hypot(b.x-a.x,b.z-a.z),n=Math.max(4,Math.round(d/.6));
+    let px=a.x,pz=a.z,py=.06,sm=0;const sd=r();
+    for(let s=1;s<=n;s++){const t=s/n,tx=b.x-px,tz=b.z-pz,ta=Math.atan2(tz,tx)+(r()-.5)*(1-t)*1.1,st=Math.min(d/n*1.05,Math.hypot(tx,tz));
+      const nx=s===n?b.x:px+Math.cos(ta)*st,nz=s===n?b.z:pz+Math.sin(ta)*st,ny=.06+Math.sin(t*3.14)*.1;
+      cc.copy(a.col).lerp(b.col,t);sg(P,C,px,py,pz,nx,ny,nz,cc,1.05,1.05,sm,sm+st,sd);
+      if(s<n&&r()<.4)twig(P,C,r,nx,nz,ta+(r()<.5?1:-1)*(.5+r()*.8),1.6+r()*2.4,2,cc,.8,sm);
+      px=nx;pz=nz;py=ny;sm+=st}
+  });
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(P,3));g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));g.setAttribute('aS',new THREE.Float32BufferAttribute(HS,2));
+  hyphae.geometry.dispose();hyphae.geometry=g;
+}
+
+/* ---------- camera ---------- */
+const cam={th:0,ph:.8,r:26,rt:26};let userZoom=false,drag=false,auto=true;
+const cur=new THREE.Vector3(0,1.2,0),want=new THREE.Vector3();let follow=null,followEnd=0;
+function placeCam(){
+  const on=follow&&now()<followEnd;if(!on)follow=null;
+  if(on){if(follow.spr&&follow.spr.parent)want.copy(follow.spr.position);else want.set(follow.u.x,1,follow.u.z)}else want.set(0,1.2,0);
+  cur.lerp(want,.07);cam.r+=((on?Math.min(cam.rt,follow.r||13):cam.rt)-cam.r)*.05;
+  camera.position.set(cur.x+Math.sin(cam.ph)*Math.cos(cam.th)*cam.r,cur.y+Math.cos(cam.ph)*cam.r+.3,cur.z+Math.sin(cam.ph)*Math.sin(cam.th)*cam.r);camera.lookAt(cur)}
+const ptrs=new Map();let moved=0,pinch=0;
+canvas.addEventListener('pointerdown',e=>{follow=null;canvas.setPointerCapture(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=0;drag=true;auto=false;
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()];pinch=Math.hypot(a[0]-b[0],a[1]-b[1])}});
+canvas.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;
+  const dx=e.clientX-p[0],dy=e.clientY-p[1];p[0]=e.clientX;p[1]=e.clientY;moved+=Math.abs(dx)+Math.abs(dy);
+  if(ptrs.size===2){const [a,b]=[...ptrs.values()],d=Math.hypot(a[0]-b[0],a[1]-b[1]);cam.rt=Math.min(70,Math.max(7,cam.rt*pinch/d));userZoom=true;pinch=d}
+  else{cam.th-=dx*.006;cam.ph=Math.min(1.5,Math.max(.35,cam.ph-dy*.005))}});
+const up=e=>{ptrs.delete(e.pointerId);if(!ptrs.size){drag=false;setTimeout(()=>{if(!drag)auto=true},4000)}};
+canvas.addEventListener('pointerup',e=>{if(moved<6)pick(e);up(e)});canvas.addEventListener('pointercancel',up);
+canvas.addEventListener('wheel',e=>{e.preventDefault();cam.rt=Math.min(70,Math.max(7,cam.rt*(1+e.deltaY*.001)));userZoom=true},{passive:false});
+
+const pv=new THREE.Vector3();
+function pick(e){
+  let best=null,bd=46;
+  mush.forEach((u,id)=>{if(u.g<.15)return;const i=u.i*3;pv.set(glowPos[i],glowPos[i+1]*.7,glowPos[i+2]).project(camera);if(pv.z>1)return;
+    const d=Math.hypot((pv.x*.5+.5)*innerWidth-e.clientX,(-pv.y*.5+.5)*innerHeight-e.clientY);if(d<bd){bd=d;best=id}});
+  const m=best&&mems.find(x=>x.id===best);if(!m)return;const em=EMAP[m.emotion];
+  curM=m;follow={u:mush.get(best),r:9};followEnd=1e9;const db_=$('del');db_.style.display=(own.has(m.id)||admin)?'inline-block':'none';db_.textContent='삭제';db_.dataset.ask='';db_.disabled=false;
+  $('card').style.setProperty('--c',em.c);$('ctag').textContent=em.n;$('ctext').textContent=m.text;
+  $('cdate').textContent=new Date(m.createdAt).toLocaleDateString('ko-KR',{year:'numeric',month:'long',day:'numeric'});$('card').classList.add('open')}
+$('cx').onclick=()=>{$('card').classList.remove('open');follow=null};
+let curM=null,admin=false;const own=new Set();
+try{JSON.parse(localStorage.getItem('mf_own')||'[]').forEach(x=>own.add(x))}catch(e){}
+const saveOwn=()=>{try{localStorage.setItem('mf_own',JSON.stringify([...own].slice(-200)))}catch(e){}};
+$('del').onclick=async()=>{
+  const b=$('del');
+  if(!b.dataset.ask){b.dataset.ask='1';b.textContent='정말 삭제할까요? 한 번 더 누르세요';return}
+  if(!curM)return;const id=curM.id;b.disabled=true;
+  try{
+    if(col)await col.doc(id).delete();else setMemories(mems.filter(m=>m.id!==id));
+    own.delete(id);saveOwn();$('card').classList.remove('open');
+  }catch(e){b.textContent='삭제하지 못했어요';b.dataset.ask=''}
+  b.disabled=false};
+
+/* ---------- loop ---------- */
+function resize(){renderer.setSize(innerWidth,innerHeight,false);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+addEventListener('resize',resize);resize();
+let last=0;
+function tick(ms){requestAnimationFrame(tick);const t=ms/1000,dt=Math.min(t-last,.05);last=t;
+  if(auto)cam.th+=dt*.05;placeCam();
+  updateMushrooms(now());
+  floats.forEach(f=>f(t,dt));
+  hyMat.uniforms.uT.value=t;
+  for(let i=flights.length-1;i>=0;i--){const f=flights[i],p=Math.min((now()-f.t0)/1.5,1),m=f.m;
+    if(!f.from){f.from=camera.position.clone().add(camera.getWorldDirection(new THREE.Vector3()).multiplyScalar(7)).add(new THREE.Vector3(0,-1.5,0))}
+    const to=new THREE.Vector3(m.x,.6,m.z);f.spr.position.lerpVectors(f.from,to,p);f.spr.position.y+=Math.sin(p*3.14)*5;
+    f.spr.material.opacity=p>.85?(1-p)/.15:1;
+    if(p>=1){scene.remove(f.spr);f.spr.material.dispose();flights.splice(i,1)}}
+  renderer.render(scene,camera)}
+requestAnimationFrame(tick);
+
+/* ---------- UI ---------- */
+let emo='longing',lastWrite=0;
+EM.forEach(e=>{const b=document.createElement('button');b.className='chip'+(e.k===emo?' on':'');b.textContent=e.n;b.style.setProperty('--c',e.c);
+  b.onclick=()=>{emo=e.k;document.querySelectorAll('#chips .chip').forEach(x=>x.classList.toggle('on',x===b))};$('chips').appendChild(b)});
+const sheet=$('sheet');
+$('open').onclick=()=>{sheet.classList.add('open');setTimeout(()=>$('t').focus(),300)};
+$('cancel').onclick=()=>sheet.classList.remove('open');
+$('t').oninput=()=>$('cnt').textContent=$('t').value.length+' / 200';
+const BAD=/https?:\/\/|www\.|\d{2,4}[-\s]?\d{3,4}[-\s]?\d{4}|[\w.]+@[\w.]+\.\w+/i;
+let col=null,localMode=false;
+$('send').onclick=async()=>{
+  const text=$('t').value.trim(),msg=$('msg');
+  if(!text){msg.textContent='기억을 한 줄이라도 적어 주세요.';return}
+  if(BAD.test(text)){msg.textContent='링크, 연락처 같은 개인정보는 남길 수 없어요.';return}
+  if(Date.now()-lastWrite<15000){msg.textContent='포자가 아직 날아가는 중이에요. 잠시 뒤에 다시 남겨 주세요.';return}
+  const id=Date.now().toString(36)+Math.random().toString(36).slice(2,6),data={text:text.slice(0,200),emotion:emo,createdAt:Date.now(),slot:mems.reduce((a,m,i)=>Math.max(a,(Number.isFinite(m.slot)?m.slot:i)+1),0)};
+  $('send').disabled=true;msg.textContent='';
+  try{
+    pendingId=id;
+    if(col){await col.doc(id).set(data)}
+    else{localMode=true;setMemories([...mems,{id,...data}]);msg.textContent=''}
+    lastWrite=Date.now();own.add(id);saveOwn();$('t').value='';$('cnt').textContent='0 / 200';sheet.classList.remove('open');
+    if(localMode)$('count').textContent+=' (저장소 연결 전: 이 방문에서만 보여요)';
+  }catch(e){pendingId=null;msg.textContent='저장하지 못했어요. 잠시 뒤에 다시 시도해 주세요.'}
+  $('send').disabled=false};
+
+/* ---------- shared storage (Supabase) ---------- */
+(async()=>{
+  if(!/^https:\/\//.test(SUPABASE_URL)){localMode=true;return}
+  const sb=supabase.createClient(SUPABASE_URL,SUPABASE_ANON_KEY);
+  let {data:{session}}=await sb.auth.getSession();
+  if(!session){const r=await sb.auth.signInAnonymously();if(r.error)throw r.error;session=r.data.session}
+  const uid=session.user.id;
+  const load=async()=>{
+    const {data,error}=await sb.from('memories').select('id,user_id,text,emotion,slot,created_at').order('created_at').limit(MAX);
+    if(error||!data)return;
+    data.forEach(r=>{if(r.user_id===uid)own.add(r.id)});saveOwn();
+    setMemories(data.map(r=>({id:r.id,text:r.text,emotion:r.emotion,slot:r.slot,createdAt:Date.parse(r.created_at)})));
+  };
+  col={doc:id=>({
+    set:async d=>{const {error}=await sb.from('memories').insert({id,text:d.text,emotion:d.emotion,slot:d.slot});if(error)throw error;await load()},
+    delete:async()=>{const {error}=await sb.from('memories').delete().eq('id',id);if(error)throw error;await load()}
+  })};
+  await load();
+  let tm=null;
+  sb.channel('memories-feed').on('postgres_changes',{event:'*',schema:'public',table:'memories'},()=>{clearTimeout(tm);tm=setTimeout(load,300)}).subscribe();
+})().catch(()=>{localMode=true});
+</script>
+</body>
+</html>
